@@ -426,7 +426,60 @@ pub fn tunnel_request(state: &AppState) -> Result<serde_json::Value, VpnError> {
     }))
 }
 
+/// 启动特权 helper（Windows 直接拉起，helper 自身会检查管理员权限）。
+#[cfg(target_os = "windows")]
+async fn spawn_helper(request: serde_json::Value) -> Result<Helper, VpnError> {
+    let helper = std::env::current_exe()
+        .map_err(io_error)?
+        .with_file_name("happyworking-vpn-helper.exe");
+    let mut child = Command::new(helper)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(io_error)?;
+    let mut input = child
+        .stdin
+        .take()
+        .ok_or_else(|| protocol_error("helper 标准输入不可用"))?;
+    input
+        .write_all(format!("{request}\n").as_bytes())
+        .await
+        .map_err(io_error)?;
+    let stdout = BufReader::new(
+        child
+            .stdout
+            .take()
+            .ok_or_else(|| protocol_error("helper 标准输出不可用"))?,
+    )
+    .lines();
+    let stderr = BufReader::new(
+        child
+            .stderr
+            .take()
+            .ok_or_else(|| protocol_error("helper 标准错误不可用"))?,
+    )
+    .lines();
+    Ok(Helper {
+        child,
+        input: Some(input),
+        stdout,
+        stderr: Some(tauri::async_runtime::spawn(read_helper_stderr(stderr))),
+    })
+}
+
 /// 启动特权 helper。
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+async fn spawn_helper(_request: serde_json::Value) -> Result<Helper, VpnError> {
+    Err(VpnError::new(
+        happyworking_vpn_core::ErrorCode::NetworkUnavailable,
+        "当前平台暂不支持建立隧道（目前仅支持 Linux 和 Windows）",
+        &[],
+    ))
+}
+
+/// 启动特权 helper。
+#[cfg(target_os = "linux")]
 async fn spawn_helper(request: serde_json::Value) -> Result<Helper, VpnError> {
     let helper = std::env::current_exe()
         .map_err(io_error)?

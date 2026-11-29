@@ -9,6 +9,13 @@
     "beforeDevCommand": "npm run dev:frontend",
     "beforeBuildCommand": "npm run build:frontend"
   },
+  "bundle": {
+    "resources": {
+      "resources/libcrypto-3-x64.dll": "./",
+      "resources/libssl-3-x64.dll": "./",
+      "resources/wintun.dll": "./"
+    }
+  },
   "app": {
     "windows": [
       {

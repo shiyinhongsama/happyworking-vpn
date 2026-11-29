@@ -16,6 +16,13 @@ pub fn local_mac_address(host: &str, port: u16) -> String {
         .unwrap_or_else(|| "0000-0000-0000".to_owned())
 }
 
+#[cfg(not(target_os = "linux"))]
+fn interface_for_ip(_ip: IpAddr) -> Option<String> {
+    // 非 Linux 平台暂未实现接口反查，MAC 地址回退为占位值。
+    None
+}
+
+#[cfg(target_os = "linux")]
 fn interface_for_ip(ip: IpAddr) -> Option<String> {
     let IpAddr::V4(expected) = ip else {
         return None;
