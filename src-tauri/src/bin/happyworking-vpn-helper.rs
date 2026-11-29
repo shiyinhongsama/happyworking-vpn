@@ -1,3 +1,6 @@
+// 发布版不附带控制台窗口（Windows GUI 子系统）；stdin/stdout 管道通信不受影响。
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 #[cfg(target_os = "linux")]
 mod platform_impl {
     use std::{
